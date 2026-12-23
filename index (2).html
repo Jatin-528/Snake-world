@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101b24">
+  <title>Sname World — Snake Game</title>
+  <style>
+    :root {
+      --bg:#101b24; --panel:#1b2b36; --line:#304653; --text:#f3f7f8;
+      --muted:#a9bbc4; --accent:#a8d83d; --food:#ff625b;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; min-height:100vh; padding:22px 14px 30px;
+      display:flex; justify-content:center; align-items:flex-start;
+      background:linear-gradient(145deg,#172936,#0b141b 70%);
+      color:var(--text); font-family:system-ui,-apple-system,Segoe UI,sans-serif;
+    }
+    .app { width:min(100%,540px); text-align:center; }
+    h1 { margin:2px 0 3px; font-size:clamp(1.8rem,7vw,2.5rem); letter-spacing:2px; }
+    .tagline { color:var(--muted); margin:0 0 18px; font-size:.92rem; }
+    .settings {
+      display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;
+      text-align:left;
+    }
+    .field {
+      padding:10px 12px; border:1px solid var(--line); border-radius:12px;
+      background:var(--panel);
+    }
+    .field label { display:block; margin-bottom:5px; color:var(--muted); font-size:.78rem; }
+    select {
+      width:100%; border:0; outline:0; color:var(--text); background:transparent;
+      font:600 1rem system-ui; padding:3px 0;
+    }
+    select option { background:#1b2b36; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-bottom:12px; }
+    .stat {
+      background:var(--panel); border:1px solid var(--line); border-radius:12px;
+      padding:9px 5px; color:var(--muted); font-size:.72rem; letter-spacing:.7px;
+    }
+    .stat strong { display:block; color:var(--accent); font-size:1.35rem; margin-top:2px; }
+    .board-wrap {
+      padding:7px; border-radius:16px; background:#243944;
+      border:1px solid #49616b; box-shadow:0 16px 38px #0005;
+    }
+    canvas {
+      display:block; width:100%; height:auto; aspect-ratio:1;
+      background:#e5edcf; border-radius:10px; touch-action:none;
+    }
+    .status { min-height:25px; margin:10px 0 5px; color:#d7e6e9; font-size:.9rem; }
+    .actions { display:grid; grid-template-columns:1fr 1fr 1fr; gap:9px; margin:10px 0 14px; }
+    button {
+      border:0; border-radius:12px; min-height:48px; padding:10px 8px;
+      background:var(--accent); color:#14200b; font-size:1rem; font-weight:800;
+      cursor:pointer; touch-action:manipulation;
+    }
+    button.secondary { background:#d8e2e7; color:#172832; }
+    button:active { transform:scale(.97); }
+    .controller {
+      display:grid; grid-template-columns:repeat(3, minmax(70px, 100px));
+      grid-template-rows:repeat(2,68px); gap:9px; justify-content:center;
+      margin:10px auto 14px; user-select:none;
+    }
+    .controller button {
+      min-height:68px; border-radius:17px; font-size:2rem;
+      background:#d8e2e7; color:#172832; box-shadow:0 4px 0 #9aabb3;
+    }
+    .controller button:active { box-shadow:0 1px 0 #9aabb3; transform:translateY(3px); }
+    .up { grid-column:2; grid-row:1; }
+    .left { grid-column:1; grid-row:2; }
+    .down { grid-column:2; grid-row:2; }
+    .right { grid-column:3; grid-row:2; }
+    .help { color:var(--muted); font-size:.8rem; line-height:1.5; margin:8px 0; }
+    @media (max-width:360px) {
+      .controller { grid-template-columns:repeat(3, minmax(65px, 82px)); grid-template-rows:repeat(2,62px); }
+      .controller button { min-height:62px; }
+    }
+  </style>
+</head>
+<body>
+<main class="app">
+  <h1>🐍 SNAME WORLD</h1>
+  <p class="tagline">Classic Snake • New Challenge</p>
+
+  <section class="settings">
+    <div class="field">
+      <label for="difficulty">DIFFICULTY</label>
+      <select id="difficulty">
+        <option value="easy">Easy</option>
+        <option value="medium" selected>Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="level">STARTING LEVEL</label>
+      <select id="level"></select>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="stat">SCORE<strong id="score">0</strong></div>
+    <div class="stat">LEVEL<strong id="currentLevel">1</strong></div>
+    <div class="stat">BEST<strong id="best">0</strong></div>
+  </section>
+
+  <div class="board-wrap">
+    <canvas id="board" width="420" height="420" aria-label="Snake game board"></canvas>
+  </div>
+  <div class="status" id="status" aria-live="polite">Choose your challenge and press Start.</div>
+
+  <div class="actions">
+    <button id="start">Start</button>
+    <button id="pause" class="secondary">Pause</button>
+    <button id="restart" class="secondary">Restart</button>
+  </div>
+
+  <div class="controller" aria-label="Large touch controls">
+    <button class="up" data-dir="up" aria-label="Move up">▲</button>
+    <button class="left" data-dir="left" aria-label="Move left">◀</button>
+    <button class="down" data-dir="down" aria-label="Move down">▼</button>
+    <button class="right" data-dir="right" aria-label="Move right">▶</button>
+  </div>
+  <p class="help">
+    Keyboard: Arrow keys or W A S D · Space: Pause / Resume<br>
+    Cross the edge of the board and appear on the opposite side. Eat food to score and speed up!
+  </p>
+</main>
+
+<script>
+(() => {
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const levelEl = document.getElementById('currentLevel');
+  const statusEl = document.getElementById('status');
+  const difficultyEl = document.getElementById('difficulty');
+  const startingLevelEl = document.getElementById('level');
+  const startBtn = document.getElementById('start');
+  const pauseBtn = document.getElementById('pause');
+  const restartBtn = document.getElementById('restart');
+
+  const cells = 21;
+  const cellSize = canvas.width / cells;
+  const bestKey = 'snameWorldSnakeBest';
+  const settings = {
+    easy:   { base: 190, minimum: 105, growth: 3 },
+    medium: { base: 145, minimum: 72, growth: 4 },
+    hard:   { base: 105, minimum: 48, growth: 5 }
+  };
+
+  let best = Number(localStorage.getItem(bestKey) || 0);
+  let snake, direction, queuedDirection, food, score, timer;
+  let running = false, paused = false, gameOver = false;
+  let startingLevel = 1, currentLevel = 1, difficulty = 'medium';
+
+  bestEl.textContent = best;
+  for (let i = 1; i <= 20; i++) {
+    const option = document.createElement('option');
+    option.value = i;
+    option.textContent = `Level ${i}`;
+    startingLevelEl.appendChild(option);
+  }
+
+  function speed() {
+    const config = settings[difficulty];
+    // Higher starting levels begin faster; eating food gradually increases speed.
+    return Math.max(config.minimum, config.base - (startingLevel - 1) * 4 - score * config.growth);
+  }
+
+  function placeFood() {
+    let spot;
+    do {
+      spot = { x: Math.floor(Math.random() * cells), y: Math.floor(Math.random() * cells) };
+    } while (snake.some(part => part.x === spot.x && part.y === spot.y));
+    return spot;
+  }
+
+  function updateLevel() {
+    currentLevel = Math.min(20, startingLevel + Math.floor(score / 50));
+    levelEl.textContent = currentLevel;
+  }
+
+  function reset() {
+    clearInterval(timer);
+    startingLevel = Number(startingLevelEl.value);
+    difficulty = difficultyEl.value;
+    currentLevel = startingLevel;
+    score = 0;
+    snake = [
+      {x:10,y:10}, {x:9,y:10}, {x:8,y:10}
+    ];
+    direction = {x:1,y:0};
+    queuedDirection = {x:1,y:0};
+    food = placeFood();
+    running = false; paused = false; gameOver = false;
+    scoreEl.textContent = '0';
+    levelEl.textContent = currentLevel;
+    startBtn.textContent = 'Start';
+    pauseBtn.textContent = 'Pause';
+    statusEl.textContent = 'Ready! Press Start to play.';
+    draw();
+  }
+
+  function setDirection(name) {
+    const map = {
+      up:{x:0,y:-1}, down:{x:0,y:1},
+      left:{x:-1,y:0}, right:{x:1,y:0}
+    };
+    const next = map[name];
+    if (!next || (next.x === -direction.x && next.y === -direction.y)) return;
+    queuedDirection = next;
+    if (!running && !paused && !gameOver) startGame();
+  }
+
+  function startGame() {
+    if (gameOver) reset();
+    if (running && !paused) return;
+    running = true;
+    paused = false;
+    startBtn.textContent = 'Playing…';
+    pauseBtn.textContent = 'Pause';
+    statusEl.textContent = `${difficulty[0].toUpperCase() + difficulty.slice(1)} mode · Level ${currentLevel}`;
+    clearInterval(timer);
+    timer = setInterval(tick, speed());
+  }
+
+  function pauseGame() {
+    if (paused) { startGame(); return; }
+    if (!running) return;
+    running = false;
+    paused = true;
+    clearInterval(timer);
+    pauseBtn.textContent = 'Resume';
+    statusEl.textContent = 'Game paused.';
+    drawOverlay('PAUSED', 'Press Resume to continue');
+  }
+
+  function tick() {
+    direction = queuedDirection;
+    // Wrap-around movement: crossing one edge brings the snake back on the opposite edge.
+    const head = {
+      x: (snake[0].x + direction.x + cells) % cells,
+      y: (snake[0].y + direction.y + cells) % cells
+    };
+    const eating = head.x === food.x && head.y === food.y;
+    const body = eating ? snake : snake.slice(0, -1);
+    if (body.some(part => part.x === head.x && part.y === head.y)) {
+      finishGame();
+      return;
+    }
+
+    snake.unshift(head);
+    if (eating) {
+      score += 10;
+      scoreEl.textContent = score;
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        localStorage.setItem(bestKey, String(best));
+      }
+      updateLevel();
+      food = placeFood();
+      clearInterval(timer);
+      timer = setInterval(tick, speed());
+      statusEl.textContent = `Great! Level ${currentLevel} · Speed increasing…`;
+    } else {
+      snake.pop();
+    }
+    draw();
+  }
+
+  function finishGame() {
+    clearInterval(timer);
+    running = false; paused = false; gameOver = true;
+    startBtn.textContent = 'Play again';
+    statusEl.textContent = `Game over! Final score: ${score}`;
+    draw();
+    drawOverlay('GAME OVER', `Score: ${score} · Tap Play again`);
+  }
+
+  function draw() {
+    ctx.fillStyle = '#e5edcf';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Clean, uncluttered playfield with subtle alternating tiles.
+    for (let y = 0; y < cells; y++) {
+      for (let x = 0; x < cells; x++) {
+        if ((x + y) % 2 === 0) {
+          ctx.fillStyle = '#dce7c3';
+          ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    // Food
+    ctx.fillStyle = '#ed5148';
+    ctx.beginPath();
+    ctx.arc((food.x + .5) * cellSize, (food.y + .5) * cellSize, cellSize * .34, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Snake body and head
+    snake.forEach((part, index) => {
+      const inset = 1.5;
+      ctx.fillStyle = index === 0 ? '#315d1b' : '#568c26';
+      ctx.beginPath();
+      ctx.roundRect(part.x * cellSize + inset, part.y * cellSize + inset,
+        cellSize - inset * 2, cellSize - inset * 2, 4);
+      ctx.fill();
+      if (index === 0) {
+        ctx.fillStyle = '#f5f8e9';
+        const eyeX = direction.x === 0 ? [0.32,0.68] : direction.x > 0 ? [0.7,0.7] : [0.3,0.3];
+        const eyeY = direction.y === 0 ? [0.32,0.68] : direction.y > 0 ? [0.7,0.7] : [0.3,0.3];
+        ctx.beginPath();
+        ctx.arc((part.x + eyeX[0]) * cellSize, (part.y + eyeY[0]) * cellSize, 1.8, 0, Math.PI*2);
+        ctx.arc((part.x + eyeX[1]) * cellSize, (part.y + eyeY[1]) * cellSize, 1.8, 0, Math.PI*2);
+        ctx.fill();
+      }
+    });
+
+    if (!running && !paused) {
+      if (gameOver) drawOverlay('GAME OVER', `Score: ${score} · Play again`);
+      else drawOverlay('SNAME WORLD', 'Press Start to begin');
+    }
+  }
+
+  function drawOverlay(title, subtitle) {
+    ctx.fillStyle = 'rgba(18,35,25,.78)';
+    ctx.fillRect(25, 157, 370, 106);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f4f8e9';
+    ctx.font = 'bold 25px system-ui';
+    ctx.fillText(title, 210, 199);
+    ctx.font = '14px system-ui';
+    ctx.fillText(subtitle, 210, 228);
+  }
+
+  document.addEventListener('keydown', event => {
+    const keys = {
+      ArrowUp:'up', w:'up', W:'up', ArrowDown:'down', s:'down', S:'down',
+      ArrowLeft:'left', a:'left', A:'left', ArrowRight:'right', d:'right', D:'right'
+    };
+    if (keys[event.key]) {
+      event.preventDefault();
+      setDirection(keys[event.key]);
+    } else if (event.code === 'Space') {
+      event.preventDefault();
+      if (running) pauseGame();
+      else if (paused) startGame();
+      else startGame();
+    }
+  });
+
+  document.querySelectorAll('[data-dir]').forEach(button => {
+    button.addEventListener('click', () => setDirection(button.dataset.dir));
+  });
+  startBtn.addEventListener('click', startGame);
+  pauseBtn.addEventListener('click', pauseGame);
+  restartBtn.addEventListener('click', reset);
+  difficultyEl.addEventListener('change', reset);
+  startingLevelEl.addEventListener('change', reset);
+
+  reset();
+})();
+</script>
+</body>
+</html>
